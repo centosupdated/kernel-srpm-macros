@@ -1,6 +1,6 @@
 Name:           kernel-srpm-macros
 Version:        1.0
-Release:        8%{?dist}
+Release:        10%{?dist}
 Summary:        RPM macros that list arches the full kernel is built on
 # This package only exist in Fedora repositories
 # The license is the standard (MIT) specified in
@@ -11,16 +11,22 @@ URL:            https://src.fedoraproject.org/rpms/kernel-srpm-macros
 BuildArch:      noarch
 # We are now the ones shipping kmod.attr
 Conflicts:      redhat-rpm-config <= 184
+# macros.kmp, kmodtool and rpmsort were moved from kernel-rpm-macros
+# to kernel-srpm-macros in 1.0-9/185-9
+Conflicts:      kernel-rpm-macros < 185-9
 
 # Macros
 Source0:        macros.kernel-srpm
 Source1:        macros.kmp
 
-# Dependency generator scripts (deprecated)
+# Dependency generator scripts
 Source100:      find-provides.ksyms
 Source101:      find-requires.ksyms
 Source102:      firmware.prov
 Source103:      modalias.prov
+Source104:      provided_ksyms.attr
+Source105:      required_ksyms.attr
+Source106:      modalias.attr
 
 # Dependency generators & their rules
 Source200:      kmod.attr
@@ -29,6 +35,14 @@ Source200:      kmod.attr
 Source300:      kmodtool
 Source301:      rpmsort
 Source302:      symset-table
+
+# kabi provides generator
+Source400: kabi.attr
+Source401: kabi.sh
+
+# BRPs
+Source500: brp-kmod-set-exec-bit
+Source501: brp-kmod-restore-perms
 
 %global rrcdir /usr/lib/rpm/redhat
 
@@ -40,9 +54,12 @@ The variable to use is kernel_arches.
 
 %package -n kernel-rpm-macros
 Version: 185
-Release: %{release}%{?dist}.1
+Release: %{release}
 Summary: Macros and scripts for building kernel module packages
 Requires: redhat-rpm-config >= 13
+
+# for brp-kmod-set-exec-bit
+Requires: %{_bindir}/find
 
 %description -n kernel-rpm-macros
 Macros and scripts for building kernel module packages.
@@ -70,20 +87,33 @@ mkdir -p %{buildroot}%{rrcdir}/find-provides.d
 mkdir -p %{buildroot}%{_fileattrsdir}
 install -p -m 755 -t %{buildroot}%{rrcdir} kmodtool rpmsort symset-table
 install -p -m 755 -t %{buildroot}%{rrcdir} find-provides.ksyms find-requires.ksyms
-install -p -m 644 -t %{buildroot}%{rrcdir}/find-provides.d firmware.prov modalias.prov
+install -p -m 755 -t %{buildroot}%{rrcdir}/find-provides.d firmware.prov modalias.prov
+install -p -m 755 -t %{buildroot}%{rrcdir} brp-kmod-restore-perms brp-kmod-set-exec-bit
 install -p -m 644 -t %{buildroot}%{_rpmconfigdir}/macros.d macros.kmp
 install -p -m 644 -t %{buildroot}%{_fileattrsdir} kmod.attr
 
+install -p -m 644 -t "%{buildroot}%{_fileattrsdir}" kabi.attr
+install -p -m 755 -t "%{buildroot}%{_rpmconfigdir}" kabi.sh
+
+install -p -m 644 -t "%{buildroot}%{_fileattrsdir}" provided_ksyms.attr required_ksyms.attr
+install -p -m 644 -t "%{buildroot}%{_fileattrsdir}" modalias.attr
 
 %files
 %{_rpmconfigdir}/macros.d/macros.kernel-srpm
-%{_fileattrsdir}/kmod.attr
-
-%files -n kernel-rpm-macros
 %{_rpmconfigdir}/macros.d/macros.kmp
-%dir %{rrcdir}/find-provides.d
+%{_fileattrsdir}/kmod.attr
 %{rrcdir}/kmodtool
 %{rrcdir}/rpmsort
+
+%files -n kernel-rpm-macros
+%{_rpmconfigdir}/kabi.sh
+%{_fileattrsdir}/kabi.attr
+%{_fileattrsdir}/modalias.attr
+%{_fileattrsdir}/provided_ksyms.attr
+%{_fileattrsdir}/required_ksyms.attr
+%dir %{rrcdir}/find-provides.d
+%{rrcdir}/brp-kmod-restore-perms
+%{rrcdir}/brp-kmod-set-exec-bit
 %{rrcdir}/symset-table
 %{rrcdir}/find-provides.ksyms
 %{rrcdir}/find-requires.ksyms
@@ -91,6 +121,14 @@ install -p -m 644 -t %{buildroot}%{_fileattrsdir} kmod.attr
 %{rrcdir}/find-provides.d/modalias.prov
 
 %changelog
+* Thu Nov 18 2021 Eugene Syromiatnikov <esyr@redhat.com> - 1.0-10
+- Add conflicts of kernel-srpm-macros with kernel-rpm-macros < 185-9
+  as macros.kmp, kmodtool, and rpmsort were moved from the latter
+  to the former.
+
+* Mon Sep 20 2021 Eugene Syromiatnikov <esyr@redhat.com> - 1.0-9
+- Update scripts with RHEL-specific changes.
+
 * Mon Aug 09 2021 Mohan Boddu <mboddu@redhat.com> - 1.0-8
 - Rebuilt for IMA sigs, glibc 2.34, aarch64 flags
   Related: rhbz#1991688
